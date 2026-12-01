@@ -149,6 +149,8 @@ public final class PostLongPress {
     private static boolean countTap;
     /** The Like button this press's count tap goes to. */
     private static WeakReference<View> countLike = new WeakReference<>(null);
+    /** The hold opened the tray from the reaction count, which leaves the tray open on its lift. */
+    private static boolean countHeld;
     /** When, in uptime, a count tap liked the post, so the hook on Facebook's own handler holds still. */
     private static volatile long countLikedAt;
     private static WeakReference<View> pressedRoot = new WeakReference<>(null);
@@ -218,6 +220,7 @@ public final class PostLongPress {
             // on its lift instead: Facebook answers that press by opening a sheet of its own.
             countLikedAt = 0L;
             countTap = false;
+            countHeld = false;
             if (directLike) {
                 List<View> footer = footerAbove(hit(root, Math.round(downX), Math.round(downY)));
                 int x = Math.round(downX);
@@ -250,8 +253,13 @@ public final class PostLongPress {
         countTap = false;
         if (swallowing) {
             // A hold that opened the reaction tray to pick from hands Like the rest of the gesture.
-            ReactionHold.forward(event);
-            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) swallowing = false;
+            // A tray opened from the reaction count gets no events at all: Facebook reads a lift as a
+            // close, and the finger never reaches the tray, so it would shut the moment it opened.
+            if (!countHeld) ReactionHold.forward(event);
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                swallowing = false;
+                countHeld = false;
+            }
             event.setAction(MotionEvent.ACTION_CANCEL);
             return;
         }
@@ -329,6 +337,7 @@ public final class PostLongPress {
             // for what's held off, the hold opens comments, or stays Facebook's with that off too.
             // With Direct like on, a long press on the Like button opens the reaction tray so the
             // reaction picker/likers list stays reachable.
+            countHeld = holdingLike && contains(footer.get(1), Math.round(downX), Math.round(downY));
             if (holdingLike) {
                 reacting = true;
             } else {
@@ -860,6 +869,7 @@ public final class PostLongPress {
     static void reset() {
         stop();
         countTap = false;
+        countHeld = false;
         countLike = new WeakReference<>(null);
         countLikedAt = 0L;
         lastRoot = new WeakReference<>(null);
