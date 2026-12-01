@@ -234,6 +234,8 @@ public final class AskBeforeLike {
      */
     private static boolean redirect(@Nullable View tapped) {
         if (!Utils.settingsReady() || !Settings.DIRECT_LIKE_ON_CLICK.get()) return false;
+        // The touch hook already liked this tap and cancelled it; only hold Facebook's handler back.
+        if (PostLongPress.countLikedJustNow()) return true;
         View row = tapped == null ? null : PostLongPress.rowOf(tapped);
         Logger.printDebug(() -> "Ask before a like: the count tap is "
                 + (tapped == null ? "no view" : PostLongPress.report(tapped))

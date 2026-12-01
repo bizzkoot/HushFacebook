@@ -139,7 +139,18 @@ public final class PostLongPress {
     /** How far a tapped view is climbed to find the footer line of the post it's in. */
     private static final int ABOVE_DEPTH = 16;
 
+    /** Counted for each press on a reaction count whose lift liked the post instead of opening a sheet. */
+    static final String COUNT_LIKED = "reaction count tap liked the post";
+    /** The longest a count tap's own like and Facebook's answer to the same tap are taken as one. */
+    private static final long COUNT_ONE_TAP = 1000L;
+
     private static Handler main;
+    /** A press that started on the reaction count, so its lift likes the post instead of opening a sheet. */
+    private static boolean countTap;
+    /** The Like button this press's count tap goes to. */
+    private static WeakReference<View> countLike = new WeakReference<>(null);
+    /** When, in uptime, a count tap liked the post, so the hook on Facebook's own handler holds still. */
+    private static volatile long countLikedAt;
     private static WeakReference<View> pressedRoot = new WeakReference<>(null);
     private static WeakReference<View> lastRoot = new WeakReference<>(null);
     private static float downX;
@@ -203,12 +214,40 @@ public final class PostLongPress {
             downAt = event.getDownTime();
             slop = ViewConfiguration.get(root.getContext()).getScaledTouchSlop();
             timing = true;
+            // A press on the reaction count ("923 reactions", right after the Like button) likes the post
+            // on its lift instead: Facebook answers that press by opening a sheet of its own.
+            countLikedAt = 0L;
+            countTap = false;
+            if (directLike) {
+                List<View> footer = footerAbove(hit(root, Math.round(downX), Math.round(downY)));
+                int x = Math.round(downX);
+                int y = Math.round(downY);
+                if (footer != null && footer.size() > 1 && counts(footer.get(1)) && contains(footer.get(1), x, y)) {
+                    countTap = true;
+                    countLike = new WeakReference<>(footer.get(0));
+                }
+            }
             activeTimeout = directLike && isOnLikeButton(root, Math.round(downX), Math.round(downY))
                     ? Math.max(0, Settings.LIKE_LONG_PRESS_TIMEOUT.get())
                     : ViewConfiguration.getLongPressTimeout();
             main().postDelayed(FIRE, activeTimeout);
             return;
         }
+        if (action == MotionEvent.ACTION_UP && countTap && timing) {
+            countTap = false;
+            View like = countLike.get();
+            countLike = new WeakReference<>(null);
+            // Facebook's own click on the count would open its sheet, so the lift becomes a cancel.
+            event.setAction(MotionEvent.ACTION_CANCEL);
+            stop();
+            if (like != null && like.performClick()) {
+                countLikedAt = SystemClock.uptimeMillis();
+                HookStatus.counted(FamilyNames.ASK_BEFORE_LIKE, COUNT_LIKED);
+                Logger.printDebug(() -> "Feed long press: " + COUNT_LIKED + ", " + report(like));
+            }
+            return;
+        }
+        countTap = false;
         if (swallowing) {
             // A hold that opened the reaction tray to pick from hands Like the rest of the gesture.
             ReactionHold.forward(event);
@@ -262,8 +301,11 @@ public final class PostLongPress {
             List<View> footer = footerLine(row);
             if (footer != null) reportFooter(row);
             View comment = footer == null ? null : footer.get(1);
+            // With Direct like on, a hold on Like or on the reaction count beside it opens the tray.
             boolean holdingLike = directLike && footer != null
-                    && contains(footer.get(0), Math.round(downX), Math.round(downY));
+                    && (contains(footer.get(0), Math.round(downX), Math.round(downY))
+                    || (footer.size() > 1 && counts(footer.get(1))
+                    && contains(footer.get(1), Math.round(downX), Math.round(downY))));
             // The photo and the name line sit above the footer, so a hold on the footer's own
             // buttons or on anything under it stays Facebook's (except Like when Direct like is on).
             if (!holdingLike && comment != null && Math.round(downY) >= topOf(comment)) {
@@ -637,12 +679,50 @@ public final class PostLongPress {
      */
     @Nullable
     public static View likeButtonAbove(@Nullable View view) {
+        List<View> footer = footerAbove(view);
+        return footer == null ? null : footer.get(0);
+    }
+
+    /** [view]'s post's footer line in reading order, or null. */
+    @Nullable
+    private static List<View> footerAbove(@Nullable View view) {
         for (int depth = 0; view != null && depth < ABOVE_DEPTH; depth++) {
             if (isNamed(view, LIST) || isScroller(view)) return null;
             List<View> footer = footerLine(view);
-            if (footer != null) return footer.get(0);
+            if (footer != null) return footer;
             ViewParent parent = view.getParent();
             view = parent instanceof View ? (View) parent : null;
+        }
+        return null;
+    }
+
+    /**
+     * Whether [view] names itself with a number, as the reaction count does ("923 reactions"): the
+     * button right after Like is the count only when it holds one, and Comment's label never does.
+     */
+    private static boolean counts(View view) {
+        CharSequence said = words(view);
+        if (said == null) return false;
+        for (int i = 0; i < said.length(); i++) if (Character.isDigit(said.charAt(i))) return true;
+        return false;
+    }
+
+    /** Whether this app liked a post through a reaction count within the last moment. */
+    public static boolean countLikedJustNow() {
+        long liked = countLikedAt;
+        return liked != 0L && SystemClock.uptimeMillis() - liked < COUNT_ONE_TAP;
+    }
+
+    /** What [view] says for a screen reader, or null. Never throws. */
+    @Nullable
+    private static CharSequence words(View view) {
+        CharSequence said = view.getContentDescription();
+        if (said != null) return said;
+        try {
+            AccessibilityNodeInfo info = view.createAccessibilityNodeInfo();
+            if (info != null) return info.getText() == null ? info.getContentDescription() : info.getText();
+        } catch (Throwable ignored) {
+            // A view that can't describe itself is named by its class and size alone.
         }
         return null;
     }
@@ -665,15 +745,7 @@ public final class PostLongPress {
     public static String report(View view) {
         int[] at = new int[2];
         view.getLocationOnScreen(at);
-        CharSequence said = view.getContentDescription();
-        try {
-            if (said == null) {
-                AccessibilityNodeInfo info = view.createAccessibilityNodeInfo();
-                if (info != null) said = info.getText() == null ? info.getContentDescription() : info.getText();
-            }
-        } catch (Throwable ignored) {
-            // A view that can't describe itself is still named by its class and size.
-        }
+        CharSequence said = words(view);
         return view.getClass().getSimpleName() + " " + view.getWidth() + "x" + view.getHeight()
                 + "@" + at[0] + "," + at[1] + (view.isClickable() ? " clickable" : "")
                 + (said == null ? "" : " said=\"" + said + "\"");
@@ -787,6 +859,9 @@ public final class PostLongPress {
     /** For tests: forgets the press being timed and the gesture being cancelled. */
     static void reset() {
         stop();
+        countTap = false;
+        countLike = new WeakReference<>(null);
+        countLikedAt = 0L;
         lastRoot = new WeakReference<>(null);
         activeTimeout = 0L;
         swallowing = false;
