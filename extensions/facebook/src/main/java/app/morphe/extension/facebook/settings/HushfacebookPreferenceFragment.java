@@ -3069,6 +3069,52 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
         return L10n.f("Round pictures are %1$s dp wide.", StoriesTrayCircles.diameterDp(text));
     }
 
+    static final int MIN_LIKE_LONG_PRESS_MS = 200;
+    static final int MAX_LIKE_LONG_PRESS_MS = 10000;
+
+    /**
+     * Like long-press timeout: how long a hold on Like must last before opening the reaction tray
+     * when Direct like on click is on.
+     */
+    static ValueRows.LikeTimeoutRow likeTimeoutRow(Context context) {
+        ValueRows.LikeTimeoutRow row = new ValueRows.LikeTimeoutRow(context);
+        row.setKey(Settings.LIKE_LONG_PRESS_TIMEOUT.key);
+        row.setTitle(L10n.t("Like long-press timeout"));
+        row.setDialogTitle(L10n.t("Like long-press timeout"));
+        row.setDialogMessage(L10n.f("Hold length in milliseconds before opening reactions, from %1$s to %2$s. Leave it blank for %3$s.",
+                MIN_LIKE_LONG_PRESS_MS, MAX_LIKE_LONG_PRESS_MS, Settings.LIKE_LONG_PRESS_TIMEOUT.defaultValue));
+        row.setPositiveButtonText(L10n.t("Save"));
+        row.setNegativeButtonText(L10n.t("Cancel"));
+        EditText field = row.getEditText();
+        keepEditorInDialog(field, false);
+        field.setInputType(InputType.TYPE_CLASS_NUMBER);
+        field.setFilters(new InputFilter[] {new InputFilter.LengthFilter(5)});
+        field.setHint(String.valueOf(Settings.LIKE_LONG_PRESS_TIMEOUT.defaultValue));
+        row.setText(String.valueOf(Settings.LIKE_LONG_PRESS_TIMEOUT.get()));
+        row.setOnPreferenceChangeListener((preference, typed) -> {
+            int parsed = parseLikeTimeout(typed == null ? "" : typed.toString().trim());
+            Settings.LIKE_LONG_PRESS_TIMEOUT.save(parsed);
+            ((ValueRows.LikeTimeoutRow) preference).setText(String.valueOf(parsed));
+            return false;
+        });
+        return row;
+    }
+
+    private static int parseLikeTimeout(String raw) {
+        if (raw.isEmpty()) return Settings.LIKE_LONG_PRESS_TIMEOUT.defaultValue;
+        try {
+            int value = Integer.parseInt(raw);
+            return Math.max(MIN_LIKE_LONG_PRESS_MS, Math.min(MAX_LIKE_LONG_PRESS_MS, value));
+        } catch (NumberFormatException ignored) {
+            return Settings.LIKE_LONG_PRESS_TIMEOUT.defaultValue;
+        }
+    }
+
+    /** What the Like long-press timeout row says for [text]. */
+    static String likeTimeoutSummary(String text) {
+        return L10n.f("Hold Like for %1$s ms to open reactions.", parseLikeTimeout(text == null ? "" : text.trim()));
+    }
+
     /**
      * The example address the In-app proxy row shows: v2rayNG's local port, whose Xray socks inbound
      * takes HTTP proxy requests too.

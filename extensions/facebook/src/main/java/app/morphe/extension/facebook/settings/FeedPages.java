@@ -382,7 +382,7 @@ final class FeedPages {
                         L10n.t("A tap on Like under a post asks first, and only Continue likes or unlikes it.")));
                 feed.addPreference(toggle(context, Settings.DIRECT_LIKE_ON_CLICK,
                         L10n.t("A tap on Like under a post directly likes or unlikes it without asking first.")));
-                // The long press timeout is set via settings JSON (hushfacebook_like_long_press_timeout, default 3000ms).
+                feed.addPreference(HushfacebookPreferenceFragment.likeTimeoutRow(context));
                 feed.addPreference(toggle(context, Settings.ASK_BEFORE_FOLLOWING_POSTS,
                         L10n.t("A tap on Follow in a post, beside the poster's name or on its Follow button, asks first, "
                                 + "and only Continue follows or unfollows.")));
