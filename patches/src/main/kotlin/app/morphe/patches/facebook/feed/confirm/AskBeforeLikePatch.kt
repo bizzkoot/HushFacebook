@@ -532,7 +532,7 @@ internal fun BytecodePatchContext.askBeforeCommentReactionSend() = hookAll(listO
  * to the post's Like button when {@code DIRECT_LIKE_ON_CLICK} is enabled.
  */
 internal fun BytecodePatchContext.redirectReactorsClick() {
-    val found = methodsHolding(REACTORS_CLICK_TRACE).filter { method ->
+    val found = methodsNaming(REACTORS_CLICK_TRACE) { !isStringTable(it) }.filter { method ->
         method.returnType == OBJECT &&
             method.parameterTypes.map(Any::toString) == listOf(OBJECT) &&
             method.localRegisterCount() >= 1
