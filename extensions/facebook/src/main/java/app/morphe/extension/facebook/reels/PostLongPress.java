@@ -137,6 +137,7 @@ public final class PostLongPress {
 
     private static Handler main;
     private static WeakReference<View> pressedRoot = new WeakReference<>(null);
+    private static WeakReference<View> lastRoot = new WeakReference<>(null);
     private static float downX;
     private static float downY;
     private static int slop;
@@ -192,6 +193,7 @@ public final class PostLongPress {
             HookStatus.invoked(FAMILY);
             if (select) PostTextSelect.listen(root.getContext());
             pressedRoot = new WeakReference<>(root);
+            lastRoot = new WeakReference<>(root);
             downX = event.getRawX();
             downY = event.getRawY();
             downAt = event.getDownTime();
@@ -616,6 +618,16 @@ public final class PostLongPress {
         return null;
     }
 
+    /** The Like button of the feed row under the last touch down, or null. */
+    @Nullable
+    public static View lastTappedLikeButton() {
+        View root = lastRoot.get();
+        if (root == null) return null;
+        View tapped = hit(root, Math.round(downX), Math.round(downY));
+        View row = rowOf(tapped);
+        return row == null ? null : likeButton(row);
+    }
+
     /**
      * [row]'s lowest footer line in reading order: three or more clickable views sharing one top and
      * bottom, the first three touching. Null when it has none.
@@ -712,6 +724,7 @@ public final class PostLongPress {
     /** For tests: forgets the press being timed and the gesture being cancelled. */
     static void reset() {
         stop();
+        lastRoot = new WeakReference<>(null);
         activeTimeout = 0L;
         swallowing = false;
         reacting = false;

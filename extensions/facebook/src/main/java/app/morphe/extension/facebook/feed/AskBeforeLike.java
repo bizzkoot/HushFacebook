@@ -196,11 +196,15 @@ public final class AskBeforeLike {
         try {
             HookStatus.invoked(FamilyNames.ASK_BEFORE_LIKE);
             if (!Utils.settingsReady() || !Settings.DIRECT_LIKE_ON_CLICK.get()) return false;
+            View like = null;
             View tapped = viewOf(clickEvent);
-            if (tapped == null) return false;
-            View row = PostLongPress.rowOf(tapped);
-            if (row == null) return false;
-            View like = PostLongPress.likeButton(row);
+            if (tapped != null) {
+                View row = PostLongPress.rowOf(tapped);
+                if (row != null) like = PostLongPress.likeButton(row);
+            }
+            if (like == null) {
+                like = PostLongPress.lastTappedLikeButton();
+            }
             return like != null && like.performClick();
         } catch (Throwable failure) {
             HookStatus.threw(FamilyNames.ASK_BEFORE_LIKE, "redirect reactors click", failure);
