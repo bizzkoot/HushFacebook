@@ -533,18 +533,18 @@ internal fun BytecodePatchContext.askBeforeCommentReactionSend() = hookAll(listO
  */
 internal fun BytecodePatchContext.redirectReactorsClick() {
     val found = methodsHolding(REACTORS_CLICK_TRACE).filter { method ->
-        !AccessFlags.STATIC.isSet(method.accessFlags) &&
-            method.returnType == OBJECT &&
+        method.returnType == OBJECT &&
             method.parameterTypes.map(Any::toString) == listOf(OBJECT) &&
             method.localRegisterCount() >= 1
     }
     val method = found.singleOrNull()
         ?: refuse("expected one reactors click handler holding \"$REACTORS_CLICK_TRACE\", found ${found.size}")
+    val arg = method.parameterRegister(0)
     mutableClassDefBy(method.definingClass).findMutableMethodOf(method).apply {
         addInstructionsWithLabels(
             0,
             """
-                invoke-static { p1 }, $REDIRECT_REACTORS_CLICK
+                invoke-static/range { $arg .. $arg }, $REDIRECT_REACTORS_CLICK
                 move-result v0
                 if-eqz v0, :facebook
                 const/4 v0, 0x0
