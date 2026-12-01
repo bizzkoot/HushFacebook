@@ -234,6 +234,11 @@ public final class AskBeforeLike {
      */
     private static boolean redirect(@Nullable View tapped) {
         if (!Utils.settingsReady() || !Settings.DIRECT_LIKE_ON_CLICK.get()) return false;
+        View row = tapped == null ? null : PostLongPress.rowOf(tapped);
+        Logger.printDebug(() -> "Ask before a like: the count tap is "
+                + (tapped == null ? "no view" : PostLongPress.report(tapped))
+                + ", its row " + (row == null ? "none" : PostLongPress.report(row))
+                + ", the footer " + (row == null ? "unknown" : PostLongPress.footerReport(row)));
         View like = tapped == null ? null : rowLike(tapped);
         if (like == null) like = PostLongPress.lastTappedLikeButton();
         if (like == null) {
@@ -241,10 +246,11 @@ public final class AskBeforeLike {
             Logger.printDebug(() -> "Ask before a like: " + NO_LIKE);
             return false;
         }
-        boolean clicked = like.performClick();
+        View target = like;
+        boolean clicked = target.performClick();
         HookStatus.counted(FamilyNames.ASK_BEFORE_LIKE, clicked ? REDIRECTED : NO_CLICK);
         Logger.printDebug(() -> "Ask before a like: the reaction count "
-                + (clicked ? "liked the post" : "took no click from the Like button"));
+                + (clicked ? "clicked " : "found no click in ") + PostLongPress.report(target));
         return clicked;
     }
 

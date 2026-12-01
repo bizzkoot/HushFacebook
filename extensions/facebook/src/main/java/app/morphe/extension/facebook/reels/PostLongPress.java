@@ -13,6 +13,7 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewParent;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.Window;
 import android.widget.HorizontalScrollView;
 import android.widget.ScrollView;
@@ -259,6 +260,7 @@ public final class PostLongPress {
                 return;
             }
             List<View> footer = footerLine(row);
+            if (footer != null) reportFooter(row);
             View comment = footer == null ? null : footer.get(1);
             boolean holdingLike = directLike && footer != null
                     && contains(footer.get(0), Math.round(downX), Math.round(downY));
@@ -325,6 +327,11 @@ public final class PostLongPress {
      */
     private static boolean act(View row, List<View> footer) {
         return reacting ? ReactionHold.start(footer.get(0), row, downY) : open(footer.get(1));
+    }
+
+    /** Logs the footer line [footer] under [row] names, so a hold's report shows what a Like was taken to be. */
+    static void reportFooter(View row) {
+        Logger.printDebug(() -> "Feed long press: footer of " + report(row) + " is " + footerReport(row));
     }
 
     /** The photo's own long press was timed from the same touch, so it would run next: cancels it. */
@@ -649,6 +656,39 @@ public final class PostLongPress {
         View row = rowOf(tapped);
         View like = row == null ? null : likeButton(row);
         return like != null ? like : likeButtonAbove(tapped);
+    }
+
+    /**
+     * [view] named for a diagnostic report: its class, size, place on screen, whether it takes a
+     * click, and the words it gives a screen reader. Never throws.
+     */
+    public static String report(View view) {
+        int[] at = new int[2];
+        view.getLocationOnScreen(at);
+        CharSequence said = view.getContentDescription();
+        try {
+            if (said == null) {
+                AccessibilityNodeInfo info = view.createAccessibilityNodeInfo();
+                if (info != null) said = info.getText() == null ? info.getContentDescription() : info.getText();
+            }
+        } catch (Throwable ignored) {
+            // A view that can't describe itself is still named by its class and size.
+        }
+        return view.getClass().getSimpleName() + " " + view.getWidth() + "x" + view.getHeight()
+                + "@" + at[0] + "," + at[1] + (view.isClickable() ? " clickable" : "")
+                + (said == null ? "" : " said=\"" + said + "\"");
+    }
+
+    /** [row]'s footer line, each button named by {@link #report}, or "none". */
+    public static String footerReport(View row) {
+        List<View> footer = footerLine(row);
+        if (footer == null) return "none";
+        StringBuilder said = new StringBuilder();
+        for (View view : footer) {
+            if (said.length() > 0) said.append(" | ");
+            said.append(report(view));
+        }
+        return said.toString();
     }
 
     /**
