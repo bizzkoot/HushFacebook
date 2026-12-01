@@ -414,6 +414,43 @@ class AskBeforeLikeFixtureTest {
                 assertEquals("$name: the callback's own argument isn't what's handed over",
                     method.parameterRegisterNumber(0), (hook[0] as RegisterRangeInstruction).startRegister)
                 assertEquals("$name: a redirect doesn't return", grown, hook[2].target())
+
+                // The other way 588 draws the count: the footer's summary line hands the tapped view
+                // and the part's name to one dispatcher, and only the reactions part is redirected.
+                val dispatchers = methods.filter {
+                    AccessFlags.STATIC.isSet(it.accessFlags) && it.returnType == "V" &&
+                        it.parameterTypes.map(CharSequence::toString) ==
+                        listOf("Landroid/view/View;", it.definingClass, "Ljava/lang/String;") &&
+                        holdsString(it, REACTIONS_PART)
+                }
+                assertEquals("$name: not one summary line part dispatcher", 1, dispatchers.size)
+                val dispatcher = dispatchers.single()
+                val dispatchBefore = dispatcher.code()
+                // Positive control: the dispatcher opens a sheet for the part it names.
+                assertTrue("$name: the dispatcher opens nothing", dispatchBefore.any {
+                    ((it as? ReferenceInstruction)?.reference as? MethodReference)?.name?.startsWith("LNW") == true ||
+                        ((it as? ReferenceInstruction)?.reference as? MethodReference)?.returnType ==
+                        "Landroidx/fragment/app/Fragment;"
+                })
+
+                context.redirectReactorsCount()
+
+                val dispatchOld = dispatchBefore.unpadded()
+                val dispatchAfter = context.patched(dispatcher).unpadded()
+                val dispatchGrown = dispatchAfter.size - dispatchOld.size
+                assertTrue("$name: no count hook went in", dispatchGrown > 0)
+                assertEquals("$name: the dispatcher's own first instruction moved or changed",
+                    dispatchOld.map { it.opcode }, dispatchAfter.drop(dispatchGrown).map { it.opcode })
+                val countHook = dispatchAfter.take(dispatchGrown)
+                assertEquals("$name: the count tap isn't handed over",
+                    listOf(Opcode.INVOKE_STATIC, Opcode.MOVE_RESULT, Opcode.IF_EQZ, Opcode.RETURN_VOID),
+                    countHook.map { it.opcode })
+                assertEquals("$name: the count tap goes to something else", REDIRECT_REACTORS_COUNT,
+                    (countHook[0] as ReferenceInstruction).reference.toString())
+                assertEquals("$name: the dispatcher isn't handed the view and the part's name",
+                    listOf(dispatcher.parameterRegisterNumber(0), dispatcher.parameterRegisterNumber(2)),
+                    (countHook[0] as FiveRegisterInstruction).let { listOf(it.registerC, it.registerD) })
+                assertEquals("$name: a redirect doesn't return", dispatchGrown, countHook[2].target())
                 checked += name
             }
         }

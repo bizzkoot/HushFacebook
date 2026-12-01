@@ -121,6 +121,14 @@ public final class AskBeforeLike {
     static final String ASKED_FOLLOW = "asked before a follow";
     static final String ASKED_STORY = "asked before a story reaction";
     static final String HELD = "held a tap while asking";
+    /** Counted for each tap on a reaction count that liked the post instead of opening the reactors sheet. */
+    static final String REDIRECTED = "reaction count liked the post";
+    /** Counted for each tap on a reaction count with no Like button found, so Facebook opened its sheet. */
+    static final String NO_LIKE = "reaction count: no Like button found";
+    /** Counted for each tap whose Like button was found but took no click. */
+    static final String NO_CLICK = "reaction count: Like took no click";
+    /** The part name the footer's summary line hands its click dispatcher for the reaction count. */
+    static final String REACTIONS = "reactions";
 
     /** What {@link #storyPauserOf} answers before the patch fills it, for tests: itself when handed it. */
     @Nullable
@@ -187,7 +195,7 @@ public final class AskBeforeLike {
     }
 
     /**
-     * Injection point, first thing in the reactors-sentence / count-text click handler
+     * Injection point, first thing in the reactions-sentence / count-text click handler
      * ({@code FeedbackHeaderViewListener.onFeedbackReactorsSentenceClickedOverrideVC}).
      * When {@link Settings#DIRECT_LIKE_ON_CLICK} is enabled, redirects the tap to the post's
      * Like button and returns {@code true} so the reactors sheet does not open.
@@ -195,21 +203,57 @@ public final class AskBeforeLike {
     public static boolean redirectReactorsClick(@Nullable Object clickEvent) {
         try {
             HookStatus.invoked(FamilyNames.ASK_BEFORE_LIKE);
-            if (!Utils.settingsReady() || !Settings.DIRECT_LIKE_ON_CLICK.get()) return false;
-            View like = null;
-            View tapped = viewOf(clickEvent);
-            if (tapped != null) {
-                View row = PostLongPress.rowOf(tapped);
-                if (row != null) like = PostLongPress.likeButton(row);
-            }
-            if (like == null) {
-                like = PostLongPress.lastTappedLikeButton();
-            }
-            return like != null && like.performClick();
+            return redirect(viewOf(clickEvent));
         } catch (Throwable failure) {
             HookStatus.threw(FamilyNames.ASK_BEFORE_LIKE, "redirect reactors click", failure);
             return false;
         }
+    }
+
+    /**
+     * Injection point, first thing in the footer's part dispatcher, the one a tapped summary line
+     * sends the tapped view and the name of the part it clicked through. Only the reactions part -
+     * the count - is redirected: it likes the post instead of opening the reactors sheet, and the
+     * comments and shares parts stay Facebook's own.
+     */
+    public static boolean redirectReactorsCount(@Nullable View tapped, @Nullable String part) {
+        try {
+            if (!REACTIONS.equals(part)) return false;
+            HookStatus.invoked(FamilyNames.ASK_BEFORE_LIKE);
+            return redirect(tapped);
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.ASK_BEFORE_LIKE, "redirect the reaction count tap", failure);
+            return false;
+        }
+    }
+
+    /**
+     * Likes the post the [tapped] view belongs to instead of opening its reactors sheet, handing the
+     * Like button a click. Falls back to the last press's Like when the handler hands over no view.
+     * The hooks around it catch what it throws.
+     */
+    private static boolean redirect(@Nullable View tapped) {
+        if (!Utils.settingsReady() || !Settings.DIRECT_LIKE_ON_CLICK.get()) return false;
+        View like = tapped == null ? null : rowLike(tapped);
+        if (like == null) like = PostLongPress.lastTappedLikeButton();
+        if (like == null) {
+            HookStatus.counted(FamilyNames.ASK_BEFORE_LIKE, NO_LIKE);
+            Logger.printDebug(() -> "Ask before a like: " + NO_LIKE);
+            return false;
+        }
+        boolean clicked = like.performClick();
+        HookStatus.counted(FamilyNames.ASK_BEFORE_LIKE, clicked ? REDIRECTED : NO_CLICK);
+        Logger.printDebug(() -> "Ask before a like: the reaction count "
+                + (clicked ? "liked the post" : "took no click from the Like button"));
+        return clicked;
+    }
+
+    /** The Like button of the post [view] is drawn in, or null. */
+    @Nullable
+    private static View rowLike(View view) {
+        View row = PostLongPress.rowOf(view);
+        View like = row == null ? null : PostLongPress.likeButton(row);
+        return like != null ? like : PostLongPress.likeButtonAbove(view);
     }
 
     @Nullable

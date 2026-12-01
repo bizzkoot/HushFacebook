@@ -135,6 +135,9 @@ public final class PostLongPress {
     /** How long after a hold clicks Comment the sheet it opens may still be made, in milliseconds. */
     private static final long SHEET_WAIT = 2000L;
 
+    /** How far a tapped view is climbed to find the footer line of the post it's in. */
+    private static final int ABOVE_DEPTH = 16;
+
     private static Handler main;
     private static WeakReference<View> pressedRoot = new WeakReference<>(null);
     private static WeakReference<View> lastRoot = new WeakReference<>(null);
@@ -618,6 +621,25 @@ public final class PostLongPress {
         return null;
     }
 
+    /**
+     * The Like button of the post [view] is drawn in, climbing to the first parent whose footer has
+     * a line of buttons (Like, Comment, Share) and taking its first. Null when no footer line is
+     * above [view] short of a list or a scroller: the buttons are inside the post, so a tap on any of
+     * them, on the count above them or on the footer's own spacing finds one. That is the same line a
+     * hold on the post acts on, which is why it doesn't trust a list's item to be the row.
+     */
+    @Nullable
+    public static View likeButtonAbove(@Nullable View view) {
+        for (int depth = 0; view != null && depth < ABOVE_DEPTH; depth++) {
+            if (isNamed(view, LIST) || isScroller(view)) return null;
+            List<View> footer = footerLine(view);
+            if (footer != null) return footer.get(0);
+            ViewParent parent = view.getParent();
+            view = parent instanceof View ? (View) parent : null;
+        }
+        return null;
+    }
+
     /** The Like button of the feed row under the last touch down, or null. */
     @Nullable
     public static View lastTappedLikeButton() {
@@ -625,7 +647,8 @@ public final class PostLongPress {
         if (root == null) return null;
         View tapped = hit(root, Math.round(downX), Math.round(downY));
         View row = rowOf(tapped);
-        return row == null ? null : likeButton(row);
+        View like = row == null ? null : likeButton(row);
+        return like != null ? like : likeButtonAbove(tapped);
     }
 
     /**

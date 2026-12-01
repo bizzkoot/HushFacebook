@@ -100,14 +100,17 @@ private const val PATCH = "Ask before a like"
 internal const val ASK_BEFORE_LIKE = "$EXTENSION_PACKAGE/feed/AskBeforeLike;"
 internal const val HOLD = "$ASK_BEFORE_LIKE->hold(ILjava/lang/String;[Ljava/lang/Object;)Z"
 internal const val REDIRECT_REACTORS_CLICK = "$ASK_BEFORE_LIKE->redirectReactorsClick(Ljava/lang/Object;)Z"
+internal const val REDIRECT_REACTORS_COUNT = "$ASK_BEFORE_LIKE->redirectReactorsCount(Landroid/view/View;Ljava/lang/String;)Z"
 
 /**
- * The class the reaction count's click handler traces itself as, the first part of
- * "FeedbackHeaderViewListener.onFeedbackReactorsSentenceClickedOverrideVC". 588 keeps only this
- * part in the code: the method's own name is in a table no string search reaches, so the handler
- * is found by the class name and its shape instead.
+ * The class both reactions count handlers trace themselves as, the first part of
+ * "FeedbackHeaderViewListener.onFeedbackReactorsSentenceClickedOverrideVC" and of the footer part
+ * dispatcher's own name. It's what tells the handlers apart from the thousands of other methods.
  */
 internal const val REACTORS_CLICK_MARKER = "FeedbackHeaderViewListener"
+
+/** The part name the footer's summary line hands its dispatcher for the reaction count. */
+internal const val REACTIONS_PART = "reactions"
 
 internal const val LITHO_FOOTER_TRACE = "BaseReactionsFooterHelper.onLikeButtonClicked_litho_footer"
 internal const val PLUGIN_FOOTER_TRACE = "LikeButtonFeedUFIFooterItemPlugin.onReactionSelected"
@@ -151,6 +154,7 @@ private const val VIEW = "Landroid/view/View;"
 private const val SESSION = "Lcom/facebook/auth/usersession/FbUserSession;"
 private const val FEEDBACK = "Lcom/facebook/graphql/model/GraphQLFeedback;"
 private const val OBJECT = "Ljava/lang/Object;"
+private const val STRING = "Ljava/lang/String;"
 private const val UNIT = "Lkotlin/Unit;"
 
 /** Registers the hook borrows: v0 to v4, free before the handler's own first instruction. */
@@ -247,7 +251,12 @@ val askBeforeLikePatch = patch(
         try {
             redirectReactorsClick()
         } catch (exception: PatchException) {
-            patchLog.warning("${exception.message}, so tapping the reaction count opens the reactors sheet.")
+            patchLog.warning("${exception.message}, so tapping the reaction count as a button opens the reactors sheet.")
+        }
+        try {
+            redirectReactorsCount()
+        } catch (exception: PatchException) {
+            patchLog.warning("${exception.message}, so tapping a reaction count drawn as text opens the reactors sheet.")
         }
         enableStatus("askBeforeLike")
     }
@@ -538,9 +547,12 @@ internal fun BytecodePatchContext.askBeforeCommentReactionSend() = hookAll(listO
  * Redirects taps on the reaction count / reactors sentence ({@code feedback_header_button_container})
  * to the post's Like button when {@code DIRECT_LIKE_ON_CLICK} is enabled.
  *
- * The handler is the static (Object)Object callback of the count button's lambda that holds
- * [REACTORS_CLICK_MARKER] and opens the reactors sheet; the component's other callbacks holding
- * that name are a void one, a (View, component, String) one and a non-static one.
+ * 588 draws the count two ways, and each has its own handler. The one is the button the count is
+ * drawn on, a static (Object)Object callback holding [REACTORS_CLICK_MARKER] that opens the reactors
+ * sheet; the component's other callbacks holding that name are a void one, a
+ * (View, component, String) one and a non-static one. The other is that
+ * (View, component, String) one, the dispatcher the footer's summary line hands the tapped view and
+ * the part it names to, which [redirectReactorsCount] guards on [REACTIONS_PART].
  */
 internal fun BytecodePatchContext.redirectReactorsClick() {
     val found = methodsHolding(REACTORS_CLICK_MARKER).filter { method ->
@@ -561,6 +573,35 @@ internal fun BytecodePatchContext.redirectReactorsClick() {
                 if-eqz v0, :facebook
                 const/4 v0, 0x0
                 return-object v0
+            """,
+            ExternalLabel("facebook", getInstruction(0)),
+        )
+    }
+}
+
+/**
+ * Redirects taps on the reaction count drawn as text in the footer's summary line, the second way
+ * 588 draws it. That line's frames hand the clicked part's name to one dispatcher, which the marker
+ * names too: static, void, taking the tapped view, itself and the part's name. The hook hands over
+ * the view and the name, and only a "reactions" tap returns early, so the comments and shares
+ * parts still open what Facebook opens for them.
+ */
+internal fun BytecodePatchContext.redirectReactorsCount() {
+    val found = methodsHolding(REACTORS_CLICK_MARKER).filter { method ->
+        AccessFlags.STATIC.isSet(method.accessFlags) && method.returnType == "V" &&
+            method.parameterTypes.map(Any::toString) == listOf(VIEW, method.definingClass, STRING) &&
+            method.localRegisterCount() >= 1 && holdsString(method, REACTIONS_PART)
+    }
+    val method = found.singleOrNull()
+        ?: refuse("expected one footer part dispatcher holding \"$REACTIONS_PART\", found ${found.size}")
+    mutableClassDefBy(method.definingClass).findMutableMethodOf(method).apply {
+        addInstructionsWithLabels(
+            0,
+            """
+                invoke-static { p0, p2 }, $REDIRECT_REACTORS_COUNT
+                move-result v0
+                if-eqz v0, :facebook
+                return-void
             """,
             ExternalLabel("facebook", getInstruction(0)),
         )
