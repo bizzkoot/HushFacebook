@@ -597,9 +597,23 @@ public final class PostLongPress {
 
     /** [row]'s Like button: the first in reading order of its lowest footer line, or null. */
     @Nullable
-    static View likeButton(View row) {
+    public static View likeButton(View row) {
         List<View> footer = footerLine(row);
         return footer == null ? null : footer.get(0);
+    }
+
+    /** The feed row containing [view] inside a scrolling list, or null. */
+    @Nullable
+    public static View rowOf(@Nullable View view) {
+        while (view != null) {
+            ViewParent parent = view.getParent();
+            if (!(parent instanceof View)) return null;
+            View up = (View) parent;
+            if (isNamed(up, LIST)) return view;
+            if (isScroller(up)) return null;
+            view = up;
+        }
+        return null;
     }
 
     /**

@@ -99,6 +99,8 @@ private const val PATCH = "Ask before a like"
 
 internal const val ASK_BEFORE_LIKE = "$EXTENSION_PACKAGE/feed/AskBeforeLike;"
 internal const val HOLD = "$ASK_BEFORE_LIKE->hold(ILjava/lang/String;[Ljava/lang/Object;)Z"
+internal const val REDIRECT_REACTORS_CLICK = "$ASK_BEFORE_LIKE->redirectReactorsClick(Ljava/lang/Object;)Z"
+internal const val REACTORS_CLICK_TRACE = "FeedbackHeaderViewListener.onFeedbackReactorsSentenceClickedOverrideVC"
 
 internal const val LITHO_FOOTER_TRACE = "BaseReactionsFooterHelper.onLikeButtonClicked_litho_footer"
 internal const val PLUGIN_FOOTER_TRACE = "LikeButtonFeedUFIFooterItemPlugin.onReactionSelected"
@@ -234,6 +236,11 @@ val askBeforeLikePatch = patch(
             askBeforeCommentReactionSend()
         } catch (exception: PatchException) {
             patchLog.warning("${exception.message}, so a reaction picked on a held comment in a reel's comments goes through without asking.")
+        }
+        try {
+            redirectReactorsClick()
+        } catch (exception: PatchException) {
+            patchLog.warning("${exception.message}, so tapping the reaction count opens the reactors sheet.")
         }
         enableStatus("askBeforeLike")
     }
@@ -519,6 +526,34 @@ internal fun BytecodePatchContext.commentReactionSender(): LikeHandler {
 }
 
 internal fun BytecodePatchContext.askBeforeCommentReactionSend() = hookAll(listOf(commentReactionSender()))
+
+/**
+ * Redirects taps on the reaction count / reactors sentence ({@code feedback_header_button_container})
+ * to the post's Like button when {@code DIRECT_LIKE_ON_CLICK} is enabled.
+ */
+internal fun BytecodePatchContext.redirectReactorsClick() {
+    val found = methodsHolding(REACTORS_CLICK_TRACE).filter { method ->
+        !AccessFlags.STATIC.isSet(method.accessFlags) &&
+            method.returnType == OBJECT &&
+            method.parameterTypes.map(Any::toString) == listOf(OBJECT) &&
+            method.localRegisterCount() >= 1
+    }
+    val method = found.singleOrNull()
+        ?: refuse("expected one reactors click handler holding \"$REACTORS_CLICK_TRACE\", found ${found.size}")
+    mutableClassDefBy(method.definingClass).findMutableMethodOf(method).apply {
+        addInstructionsWithLabels(
+            0,
+            """
+                invoke-static { p1 }, $REDIRECT_REACTORS_CLICK
+                move-result v0
+                if-eqz v0, :facebook
+                const/4 v0, 0x0
+                return-object v0
+            """,
+            ExternalLabel("facebook", getInstruction(0)),
+        )
+    }
+}
 
 /** The hook going first in [handler]'s method. */
 internal fun likeHook(handler: LikeHandler): String {

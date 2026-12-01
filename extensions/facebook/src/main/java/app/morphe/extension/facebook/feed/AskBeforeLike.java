@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import app.morphe.extension.facebook.reels.PostLongPress;
 import app.morphe.extension.facebook.reels.PostTextSelect;
 import app.morphe.extension.facebook.settings.FamilyNames;
 import app.morphe.extension.facebook.settings.Settings;
@@ -183,6 +184,44 @@ public final class AskBeforeLike {
             HookStatus.threw(FamilyNames.ASK_BEFORE_LIKE, "ask before a like", failure);
             return false;
         }
+    }
+
+    /**
+     * Injection point, first thing in the reactors-sentence / count-text click handler
+     * ({@code FeedbackHeaderViewListener.onFeedbackReactorsSentenceClickedOverrideVC}).
+     * When {@link Settings#DIRECT_LIKE_ON_CLICK} is enabled, redirects the tap to the post's
+     * Like button and returns {@code true} so the reactors sheet does not open.
+     */
+    public static boolean redirectReactorsClick(@Nullable Object clickEvent) {
+        try {
+            HookStatus.invoked(FamilyNames.ASK_BEFORE_LIKE);
+            if (!Utils.settingsReady() || !Settings.DIRECT_LIKE_ON_CLICK.get()) return false;
+            View tapped = viewOf(clickEvent);
+            if (tapped == null) return false;
+            View row = PostLongPress.rowOf(tapped);
+            if (row == null) return false;
+            View like = PostLongPress.likeButton(row);
+            return like != null && like.performClick();
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.ASK_BEFORE_LIKE, "redirect reactors click", failure);
+            return false;
+        }
+    }
+
+    @Nullable
+    private static View viewOf(@Nullable Object value) throws IllegalAccessException {
+        if (value instanceof View) return (View) value;
+        if (value == null) return null;
+        for (Class<?> type = value.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers())) continue;
+                if (!View.class.isAssignableFrom(field.getType())) continue;
+                field.setAccessible(true);
+                Object held = field.get(value);
+                if (held instanceof View) return (View) held;
+            }
+        }
+        return null;
     }
 
     @Nullable
