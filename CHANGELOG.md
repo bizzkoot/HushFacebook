@@ -8,6 +8,14 @@ Changes in each Hushfacebook version, newest first. Versions 0.1.0 to 0.19.0 are
 
 * You need Morphe Manager 2.9.0 or newer now. The patches are built on Morphe patcher 2.7.0, and older Managers turn the bundle down, so update Manager before you repatch. Desktop patching needs morphe-desktop 2.5.0.
 
+## 0.26.1 (2026-12-01)
+
+* A fix release on the same Facebook build. It still targets Facebook 588.0.0.42.55 and carries the same patches, so patch the same APK with the same signing key and your settings carry over.
+
+### Fixed
+
+* With `Direct like on click` on, tapping the reaction count under a post (the numbers beside its Like button) likes the post instead of opening Facebook's comment sheet, and holding those numbers opens the reaction tray. Facebook answers that press with a sheet of its own, so the press is now cancelled on its lift and the Like button gets the click; the count is told from the Comment button by the number in its screen-reader name.
+
 ## 0.26.0 (2026-11-29)
 
 * Hushfacebook v0.26.0 has 132 patches for Facebook 588.0.0.42.55. It needs Morphe Manager 2.8.0 or newer, or morphe-desktop 2.4.0 on a computer, so update Manager before you repatch. Facebook stays on 588.0.0.42.55, so patch the same build with the same signing key and your settings carry over. The Hush settings can use a language of your own now and come in French too. New switches hide old posts, suggested groups, the AI content label on reels and the buttons at the top of profiles, and reels on the Reels tab fit the screen again.
