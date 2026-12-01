@@ -141,6 +141,8 @@ public final class PostLongPress {
 
     /** Counted for each press on a reaction count whose lift liked the post instead of opening a sheet. */
     static final String COUNT_LIKED = "reaction count tap liked the post";
+    /** Counted for each hold on the reaction count that opened the reaction tray as the finger lifted. */
+    static final String COUNT_TRAY = "reaction count hold opened the tray";
     /** The longest a count tap's own like and Facebook's answer to the same tap are taken as one. */
     private static final long COUNT_ONE_TAP = 1000L;
 
@@ -236,6 +238,21 @@ public final class PostLongPress {
             main().postDelayed(FIRE, activeTimeout);
             return;
         }
+        if (countHeld && action == MotionEvent.ACTION_UP) {
+            // The tray opens as the finger lifts: one opened mid-press is tied to that press, and
+            // Facebook closes it the moment the press ends.
+            countHeld = false;
+            countTap = false;
+            View like = countLike.get();
+            countLike = new WeakReference<>(null);
+            event.setAction(MotionEvent.ACTION_CANCEL);
+            stop();
+            if (like != null && like.performLongClick()) {
+                HookStatus.counted(FamilyNames.ASK_BEFORE_LIKE, COUNT_TRAY);
+                Logger.printDebug(() -> "Feed long press: " + COUNT_TRAY + ", " + report(like));
+            }
+            return;
+        }
         if (action == MotionEvent.ACTION_UP && countTap && timing) {
             countTap = false;
             View like = countLike.get();
@@ -251,15 +268,11 @@ public final class PostLongPress {
             return;
         }
         countTap = false;
+        if (action == MotionEvent.ACTION_CANCEL) countHeld = false;
         if (swallowing) {
             // A hold that opened the reaction tray to pick from hands Like the rest of the gesture.
-            // A tray opened from the reaction count gets no events at all: Facebook reads a lift as a
-            // close, and the finger never reaches the tray, so it would shut the moment it opened.
-            if (!countHeld) ReactionHold.forward(event);
-            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                swallowing = false;
-                countHeld = false;
-            }
+            ReactionHold.forward(event);
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) swallowing = false;
             event.setAction(MotionEvent.ACTION_CANCEL);
             return;
         }
@@ -337,7 +350,11 @@ public final class PostLongPress {
             // for what's held off, the hold opens comments, or stays Facebook's with that off too.
             // With Direct like on, a long press on the Like button opens the reaction tray so the
             // reaction picker/likers list stays reachable.
-            countHeld = holdingLike && contains(footer.get(1), Math.round(downX), Math.round(downY));
+            if (holdingLike && footer.size() > 1 && counts(footer.get(1))
+                    && contains(footer.get(1), Math.round(downX), Math.round(downY))) {
+                countHeld = true;
+                return;
+            }
             if (holdingLike) {
                 reacting = true;
             } else {

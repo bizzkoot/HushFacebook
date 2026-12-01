@@ -8,14 +8,14 @@ Changes in each Hushfacebook version, newest first. Versions 0.1.0 to 0.19.0 are
 
 * You need Morphe Manager 2.9.0 or newer now. The patches are built on Morphe patcher 2.7.0, and older Managers turn the bundle down, so update Manager before you repatch. Desktop patching needs morphe-desktop 2.5.0.
 
-## 0.26.0.2 (2026-12-01)
+## 0.26.0.3 (2026-12-01)
 
 * A fix release on the same Facebook build. It still targets Facebook 588.0.0.42.55 and carries the same patches, so patch the same APK with the same signing key and your settings carry over.
 
 ### Fixed
 
 * With `Direct like on click` on, tapping the reaction count under a post (the numbers beside its Like button) likes the post instead of opening Facebook's comment sheet. Facebook answers that press with a sheet of its own, so the press is now cancelled on its lift and the Like button gets the click; the count is told from the Comment button by the number in its screen-reader name.
-* Holding those numbers opens the reaction tray and leaves it open to tap a reaction. The tray opened from the count used to shut as soon as the finger let go, because Facebook reads a lift as a close and the finger never reaches the tray. It gets no touches of its own now; pick with a tap instead of a slide.
+* Holding those numbers opens the reaction tray when you let go, so it stays up to tap a reaction. A tray opened while the finger is still down belongs to that press, and Facebook closes it the moment the press ends, which is why it only flashed before.
 
 ## 0.26.0 (2026-11-29)
 
