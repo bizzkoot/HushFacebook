@@ -54,12 +54,14 @@
   - `patches/build/release/patches-<version>.mpp`
   - `patches-bundle.json`
   - `patches-list.json`
-- Rebuilding the bundle for a version that is already released (a fix without a version bump) keeps the tag and replaces its assets, so Morphe Manager's existing source link serves the new bundle:
+- **Always bump the version for a fix.** Re-uploading a rebuilt bundle under the version Manager already has does not reach anyone: it keeps the bundle it cached, and a repatch silently builds from the old one (the diagnostic report's `source=clean:<commit>` names what was really used). Bump `version` in `gradle.properties`, `patches-list.json` (`v<version>`), `patches-bundle.json` (`version` and `download_url`), the CHANGELOG heading and the README badge together.
+  - A fourth part works: the patcher's `compareVersions` compares numeric parts over the longer side and pads the shorter with 0, so `0.26.0.1` is newer than `0.26.0` and Manager offers it. `-beta`/`-dev`/`-rc`/`-alpha`/`-preview` suffixes are read as pre-releases, so they rank *older* than the release they follow and are only offered to sources with the pre-release toggle on.
+  - Every part must be a number: `helper/build.gradle.kts` parses the version into ints for the helper's version code. `tools/release_text.py` still insists on `X.Y.Z`, so a four-part version has to be bumped by hand until that tooling learns it.
+- Replacing an existing tag's assets is only for a broken upload, not for a fix:
   ```zsh
   gh release upload v<version> patches/build/release/patches-<version>.mpp \
     patches-bundle.json patches-list.json -R bizzkoot/HushFacebook --clobber
   ```
-  - Bump `version` in `gradle.properties` and the tag instead when the release notes or the patch list change.
 
 ---
 

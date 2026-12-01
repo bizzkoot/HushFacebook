@@ -1,7 +1,7 @@
 ![Hushfacebook. Keep the people. Cut the noise.](assets/readme-hero.png)
 
 <p align="center">
-  <a href="https://github.com/bizzkoot/HushFacebook/releases"><img src="https://img.shields.io/badge/version-0.26.1-0866FF" alt="Version 0.26.1"></a>
+  <a href="https://github.com/bizzkoot/HushFacebook/releases"><img src="https://img.shields.io/badge/version-0.26.0.1-0866FF" alt="Version 0.26.0.1"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License GPL-3.0"></a>
   <img src="https://img.shields.io/badge/platform-Android%2011%2B-3DDC84" alt="Platform Android 11+">
   <img src="https://img.shields.io/badge/Facebook-588.0.0.42.55-0866FF" alt="Facebook 588.0.0.42.55">
@@ -22,7 +22,7 @@ Each row in the [patch table](docs/patches.md) says how its switch starts. The a
 
 This project has no connection to Meta or to the Morphe project. Neither endorses it, and neither wrote it.
 
-The latest release is [v0.26.1](https://github.com/bizzkoot/HushFacebook/releases/tag/v0.26.1), with 132 patches, a fix release on the same Facebook build. It includes all changes since v0.25.0, among them a way to hide old posts, the feed's Reels row played in order, French settings and Reels tab reels that fit the screen again, as the [changelog](CHANGELOG.md) describes.
+The latest release is [v0.26.0.1](https://github.com/bizzkoot/HushFacebook/releases/tag/v0.26.0.1), with 132 patches, a fix release on the same Facebook build. It includes all changes since v0.25.0, among them a way to hide old posts, the feed's Reels row played in order, French settings and Reels tab reels that fit the screen again, as the [changelog](CHANGELOG.md) describes.
 
 [Add to Morphe](https://morphe.software/add-source?github=bizzkoot%2FHushFacebook) | [Download a release](https://github.com/bizzkoot/HushFacebook/releases/latest) | [Browse the patches](docs/patches.md)
 

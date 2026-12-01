@@ -8,7 +8,7 @@ Changes in each Hushfacebook version, newest first. Versions 0.1.0 to 0.19.0 are
 
 * You need Morphe Manager 2.9.0 or newer now. The patches are built on Morphe patcher 2.7.0, and older Managers turn the bundle down, so update Manager before you repatch. Desktop patching needs morphe-desktop 2.5.0.
 
-## 0.26.1 (2026-12-01)
+## 0.26.0.1 (2026-12-01)
 
 * A fix release on the same Facebook build. It still targets Facebook 588.0.0.42.55 and carries the same patches, so patch the same APK with the same signing key and your settings carry over.
 
