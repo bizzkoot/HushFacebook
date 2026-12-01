@@ -100,7 +100,14 @@ private const val PATCH = "Ask before a like"
 internal const val ASK_BEFORE_LIKE = "$EXTENSION_PACKAGE/feed/AskBeforeLike;"
 internal const val HOLD = "$ASK_BEFORE_LIKE->hold(ILjava/lang/String;[Ljava/lang/Object;)Z"
 internal const val REDIRECT_REACTORS_CLICK = "$ASK_BEFORE_LIKE->redirectReactorsClick(Ljava/lang/Object;)Z"
-internal const val REACTORS_CLICK_TRACE = "FeedbackHeaderViewListener.onFeedbackReactorsSentenceClickedOverrideVC"
+
+/**
+ * The class the reaction count's click handler traces itself as, the first part of
+ * "FeedbackHeaderViewListener.onFeedbackReactorsSentenceClickedOverrideVC". 588 keeps only this
+ * part in the code: the method's own name is in a table no string search reaches, so the handler
+ * is found by the class name and its shape instead.
+ */
+internal const val REACTORS_CLICK_MARKER = "FeedbackHeaderViewListener"
 
 internal const val LITHO_FOOTER_TRACE = "BaseReactionsFooterHelper.onLikeButtonClicked_litho_footer"
 internal const val PLUGIN_FOOTER_TRACE = "LikeButtonFeedUFIFooterItemPlugin.onReactionSelected"
@@ -530,15 +537,20 @@ internal fun BytecodePatchContext.askBeforeCommentReactionSend() = hookAll(listO
 /**
  * Redirects taps on the reaction count / reactors sentence ({@code feedback_header_button_container})
  * to the post's Like button when {@code DIRECT_LIKE_ON_CLICK} is enabled.
+ *
+ * The handler is the static (Object)Object callback of the count button's lambda that holds
+ * [REACTORS_CLICK_MARKER] and opens the reactors sheet; the component's other callbacks holding
+ * that name are a void one, a (View, component, String) one and a non-static one.
  */
 internal fun BytecodePatchContext.redirectReactorsClick() {
-    val found = methodsNaming(REACTORS_CLICK_TRACE) { !isStringTable(it) }.filter { method ->
-        method.returnType == OBJECT &&
+    val found = methodsHolding(REACTORS_CLICK_MARKER).filter { method ->
+        AccessFlags.STATIC.isSet(method.accessFlags) &&
+            method.returnType == OBJECT &&
             method.parameterTypes.map(Any::toString) == listOf(OBJECT) &&
             method.localRegisterCount() >= 1
     }
     val method = found.singleOrNull()
-        ?: refuse("expected one reactors click handler holding \"$REACTORS_CLICK_TRACE\", found ${found.size}")
+        ?: refuse("expected one reactors click handler holding \"$REACTORS_CLICK_MARKER\", found ${found.size}")
     val arg = method.parameterRegister(0)
     mutableClassDefBy(method.definingClass).findMutableMethodOf(method).apply {
         addInstructionsWithLabels(

@@ -17,6 +17,7 @@ import app.morphe.patches.facebook.misc.extension.EXTENSION_PACKAGE
 import app.morphe.patches.facebook.misc.extension.SETTINGS_STATUS
 import app.morphe.patches.facebook.misc.extension.enableStatus
 import app.morphe.patches.facebook.misc.extension.localRegisterCount
+import app.morphe.patches.facebook.misc.extension.parameterRegisterNumber
 import app.morphe.patches.shared.compat.AppCompatibilities
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -26,6 +27,7 @@ import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.SwitchPayload
@@ -362,5 +364,59 @@ class AskBeforeLikeFixtureTest {
             }
         }
         assertEquals("no fixture bundle for ${versions.joinToString()}", versions, checked)
+    }
+
+    /**
+     * A tap on the reaction count under a post: on every declared build the count's own callback,
+     * the one holding the reactions marker's class name, starts with the hand-over to the extension
+     * and returns a null, so the reactors sheet has nothing to open with. The component's other
+     * callbacks holding that name are a void one, a three-argument one and a non-static one, none of
+     * which the shape takes.
+     */
+    @Test
+    fun `each declared build's reaction count tap is redirected first`() {
+        assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
+        val checked = mutableSetOf<String>()
+        for (version in versions) {
+            for (bundle in Fixtures.files { it.extension == "apkm" && it.name.contains("-$version-") }) {
+                val name = bundle.name
+                val holders = holding(bundle, REACTORS_CLICK_MARKER)
+                val context = PatchContexts.of(holders)
+                val methods = context.methodsHolding(REACTORS_CLICK_MARKER)
+                val picked = methods.filter {
+                    AccessFlags.STATIC.isSet(it.accessFlags) && it.returnType == "Ljava/lang/Object;" &&
+                        it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/Object;")
+                }
+                assertTrue("$name: the marker's only holder", methods.size > 1)
+                assertEquals("$name: not one reaction count callback takes the marker's name", 1, picked.size)
+                val method = picked.single()
+                val before = method.code()
+                // Positive control: the callback opens the post's reactors, so it reads the post's feedback.
+                assertTrue("$name: the callback doesn't read the post it counts reactions for", before.any {
+                    val reference = (it as? ReferenceInstruction)?.reference
+                    (reference as? FieldReference)?.type == "Lcom/facebook/graphql/model/GraphQLFeedback;"
+                })
+
+                context.redirectReactorsClick()
+
+                val old = before.unpadded()
+                val after = context.patched(method).unpadded()
+                val grown = after.size - old.size
+                assertTrue("$name: no hook went in", grown > 0)
+                assertEquals("$name: Facebook's own first instruction moved or changed",
+                    old.map { it.opcode }, after.drop(grown).map { it.opcode })
+                val hook = after.take(grown)
+                assertEquals("$name: the tap isn't handed over",
+                    listOf(Opcode.INVOKE_STATIC_RANGE, Opcode.MOVE_RESULT, Opcode.IF_EQZ, Opcode.CONST_4, Opcode.RETURN_OBJECT),
+                    hook.map { it.opcode })
+                assertEquals("$name: the tap goes to something else", REDIRECT_REACTORS_CLICK,
+                    (hook[0] as ReferenceInstruction).reference.toString())
+                assertEquals("$name: the callback's own argument isn't what's handed over",
+                    method.parameterRegisterNumber(0), (hook[0] as RegisterRangeInstruction).startRegister)
+                assertEquals("$name: a redirect doesn't return", grown, hook[2].target())
+                checked += name
+            }
+        }
+        assertTrue("no fixture bundle for ${versions.joinToString()}", checked.isNotEmpty())
     }
 }
