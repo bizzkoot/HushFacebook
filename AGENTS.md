@@ -49,14 +49,14 @@
 ## 3. Custom Fork Features & Brief History
 
 ### Direct Like on Click & Configurable Long-Press Timeout
-Implemented across commits `fc688b0d4`, `21c04db04`, `65cea675d`, `181672d7c`, and `364a1faf9` (targeting Facebook `588.0.0.42.55`):
+Implemented across commits `fc688b0d4`, `21c04db04`, `65cea675d`, `181672d7c`, `364a1faf9`, `b4b2b7c42`, `31fdde4da`, and `c96851d56` (targeting Facebook `588.0.0.42.55`):
 
 - **Settings (`Settings.java`)**:
   - `DIRECT_LIKE_ON_CLICK` (`BooleanSetting`, key `hushfacebook_direct_like_on_click`, default `false`): When enabled, tapping the Like button or reaction count likes/unlikes directly without opening confirmation or the reactors sheet.
   - `LIKE_LONG_PRESS_TIMEOUT` (`IntegerSetting`, key `hushfacebook_like_long_press_timeout`, default `3000` ms): Configurable hold duration before opening the reaction tray from the Like button.
 - **Count-Text Tap Redirect (`AskBeforeLike.java`, `AskBeforeLikePatch.kt`, `PostLongPress.java`)**:
-  - `AskBeforeLikePatch.redirectReactorsClick()` hooks the instance method holding `"FeedbackHeaderViewListener.onFeedbackReactorsSentenceClickedOverrideVC"` (`LX/0W7A;->A0G` on 588) and calls `AskBeforeLike.redirectReactorsClick(Object)`.
-  - `AskBeforeLike.redirectReactorsClick(Object)` extracts the tapped `View` from the Litho `ClickEvent`, walks up via `PostLongPress.rowOf(View)` to the post's `RecyclerView` row, and calls `PostLongPress.likeButton(row).performClick()`, returning `true` so `"story_feedback_flyout"` is not opened.
+  - `AskBeforeLikePatch.redirectReactorsClick()` locates the `(Ljava/lang/Object;)Ljava/lang/Object;` handler via `methodsNaming("FeedbackHeaderViewListener.onFeedbackReactorsSentenceClickedOverrideVC") { !isStringTable(it) }` (handling both direct `const-string` and Redex string-table builds; `LX/0W7A;->A0G` on 588 is `static` with `regs=21, ins=1`), and injects `invoke-static/range` on `method.parameterRegister(0)` to call `AskBeforeLike.redirectReactorsClick(Object)`.
+  - `AskBeforeLike.redirectReactorsClick(Object)` tries extracting a `View` from the argument via `viewOf(...)` and falls back to `PostLongPress.lastTappedLikeButton()` (needed because `LX/0W7A;->A0G` receives the `LX/0W7A` lambda instance rather than `ClickEvent`), then calls `performClick()` on `footer.get(0)` and returns `true` so `"story_feedback_flyout"` is not opened.
   - `AskBeforeLike.hold()` skips confirmation for post-like kinds (`POST_FOOTER`, `POST_PLUGIN`, `POST_TOUCH`, `POST_CLICK`) when `DIRECT_LIKE_ON_CLICK` is enabled.
 - **Like Long-Press Handling (`PostLongPress.java`)**:
   - Supports standalone `DIRECT_LIKE_ON_CLICK` activation in `touch()` and `fire()`.
