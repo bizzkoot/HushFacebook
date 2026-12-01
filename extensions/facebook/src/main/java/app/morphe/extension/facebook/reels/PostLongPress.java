@@ -141,8 +141,8 @@ public final class PostLongPress {
 
     /** Counted for each press on a reaction count whose lift liked the post instead of opening a sheet. */
     static final String COUNT_LIKED = "reaction count tap liked the post";
-    /** Counted for each hold on the reaction count that opened the reaction tray as the finger lifted. */
-    static final String COUNT_TRAY = "reaction count hold opened the tray";
+    /** Counted for each hold on the reaction count that opened Facebook's reactors list. */
+    static final String COUNT_LIST = "reaction count hold opened the reactors list";
     /** The longest a count tap's own like and Facebook's answer to the same tap are taken as one. */
     private static final long COUNT_ONE_TAP = 1000L;
 
@@ -151,8 +151,10 @@ public final class PostLongPress {
     private static boolean countTap;
     /** The Like button this press's count tap goes to. */
     private static WeakReference<View> countLike = new WeakReference<>(null);
-    /** The hold opened the tray from the reaction count, which leaves the tray open on its lift. */
+    /** The hold opened the reactors list from the reaction count, so the rest of its gesture is spent. */
     private static boolean countHeld;
+    /** When, in uptime, a hold asked Facebook to open that list, so the count's redirect lets it through. */
+    private static volatile long countListAt;
     /** When, in uptime, a count tap liked the post, so the hook on Facebook's own handler holds still. */
     private static volatile long countLikedAt;
     private static WeakReference<View> pressedRoot = new WeakReference<>(null);
@@ -238,21 +240,6 @@ public final class PostLongPress {
             main().postDelayed(FIRE, activeTimeout);
             return;
         }
-        if (countHeld && action == MotionEvent.ACTION_UP) {
-            // The tray opens as the finger lifts: one opened mid-press is tied to that press, and
-            // Facebook closes it the moment the press ends.
-            countHeld = false;
-            countTap = false;
-            View like = countLike.get();
-            countLike = new WeakReference<>(null);
-            event.setAction(MotionEvent.ACTION_CANCEL);
-            stop();
-            if (like != null && like.performLongClick()) {
-                HookStatus.counted(FamilyNames.ASK_BEFORE_LIKE, COUNT_TRAY);
-                Logger.printDebug(() -> "Feed long press: " + COUNT_TRAY + ", " + report(like));
-            }
-            return;
-        }
         if (action == MotionEvent.ACTION_UP && countTap && timing) {
             countTap = false;
             View like = countLike.get();
@@ -270,9 +257,13 @@ public final class PostLongPress {
         countTap = false;
         if (action == MotionEvent.ACTION_CANCEL) countHeld = false;
         if (swallowing) {
-            // A hold that opened the reaction tray to pick from hands Like the rest of the gesture.
-            ReactionHold.forward(event);
-            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) swallowing = false;
+            // A hold that opened the reaction tray to pick from hands Like the rest of the gesture. The
+            // one that opened the reactors list has nothing to hand it to: that sheet took the click.
+            if (!countHeld) ReactionHold.forward(event);
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                swallowing = false;
+                countHeld = false;
+            }
             event.setAction(MotionEvent.ACTION_CANCEL);
             return;
         }
@@ -352,7 +343,22 @@ public final class PostLongPress {
             // reaction picker/likers list stays reachable.
             if (holdingLike && footer.size() > 1 && counts(footer.get(1))
                     && contains(footer.get(1), Math.round(downX), Math.round(downY))) {
+                // A hold on the reaction count opens the reactors list, the sheet the count's own tap
+                // opens. That tap is what Direct like redirects, so this one click is let through.
+                View count = footer.get(1);
+                cancelLongPresses(root, row);
+                swallowing = true;
                 countHeld = true;
+                countListAt = SystemClock.uptimeMillis();
+                if (!count.performClick()) {
+                    countListAt = 0L;
+                    swallowing = false;
+                    countHeld = false;
+                    passed(COUNT_LIST, root);
+                    return;
+                }
+                HookStatus.counted(FamilyNames.ASK_BEFORE_LIKE, COUNT_LIST);
+                Logger.printDebug(() -> "Feed long press: " + COUNT_LIST + ", " + report(count));
                 return;
             }
             if (holdingLike) {
@@ -733,6 +739,16 @@ public final class PostLongPress {
         return false;
     }
 
+    /**
+     * Whether a hold just asked Facebook to open the reactors list from a reaction count, once: that
+     * click is Facebook's to open, not Direct like's to turn into a like.
+     */
+    public static boolean countListJustNow() {
+        long asked = countListAt;
+        countListAt = 0L;
+        return asked != 0L && SystemClock.uptimeMillis() - asked < COUNT_ONE_TAP;
+    }
+
     /** Whether this app liked a post through a reaction count within the last moment. */
     public static boolean countLikedJustNow() {
         long liked = countLikedAt;
@@ -887,6 +903,7 @@ public final class PostLongPress {
         stop();
         countTap = false;
         countHeld = false;
+        countListAt = 0L;
         countLike = new WeakReference<>(null);
         countLikedAt = 0L;
         lastRoot = new WeakReference<>(null);
