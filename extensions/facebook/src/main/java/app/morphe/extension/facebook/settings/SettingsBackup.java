@@ -375,6 +375,7 @@ public final class SettingsBackup {
             Settings.ORIGINAL_CHAT_MEDIA,
             Settings.TURN_OFF_DOUBLE_TAP_LIKE,
             Settings.ASK_BEFORE_LIKING_POSTS,
+            Settings.DIRECT_LIKE_ON_CLICK,
             Settings.ASK_BEFORE_LIKING_REELS,
             Settings.ASK_BEFORE_LIKING_COMMENTS,
             Settings.ASK_BEFORE_FOLLOWING_POSTS,

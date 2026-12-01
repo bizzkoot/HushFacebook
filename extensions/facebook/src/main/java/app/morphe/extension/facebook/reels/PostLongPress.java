@@ -145,6 +145,8 @@ public final class PostLongPress {
     /** How much sooner than this press's timer, in milliseconds, Facebook's own long press may run. */
     static final long HELD_SLACK = 100L;
     private static boolean timing;
+    /** The timeout used for the press currently being timed, in milliseconds. */
+    private static long activeTimeout;
     /** The press opened comments, so every later event of the gesture becomes a cancel. */
     private static boolean swallowing;
     /** The held press reacts, its photo's or video's Hold to react switch being on, instead of opening comments. */
@@ -184,7 +186,8 @@ public final class PostLongPress {
             stop();
             if (root == null || !Utils.settingsReady()) return;
             boolean select = Settings.SELECT_POST_TEXT.get();
-            if (!select && !Settings.LONG_PRESS_OPENS_COMMENTS.get() && !ReactionHold.on()) return;
+            boolean directLike = Settings.DIRECT_LIKE_ON_CLICK.get();
+            if (!select && !Settings.LONG_PRESS_OPENS_COMMENTS.get() && !ReactionHold.on() && !directLike) return;
             if (PinchZoom.covers(root)) return;
             HookStatus.invoked(FAMILY);
             if (select) PostTextSelect.listen(root.getContext());
@@ -194,7 +197,10 @@ public final class PostLongPress {
             downAt = event.getDownTime();
             slop = ViewConfiguration.get(root.getContext()).getScaledTouchSlop();
             timing = true;
-            main().postDelayed(FIRE, ViewConfiguration.getLongPressTimeout());
+            activeTimeout = directLike && isOnLikeButton(root, Math.round(downX), Math.round(downY))
+                    ? Math.max(0, Settings.LIKE_LONG_PRESS_TIMEOUT.get())
+                    : ViewConfiguration.getLongPressTimeout();
+            main().postDelayed(FIRE, activeTimeout);
             return;
         }
         if (swallowing) {
@@ -209,7 +215,7 @@ public final class PostLongPress {
             if (Math.hypot(event.getRawX() - downX, event.getRawY() - downY) > slop) stop();
         } else {
             if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)
-                    && event.getEventTime() - event.getDownTime() >= ViewConfiguration.getLongPressTimeout()) {
+                    && event.getEventTime() - event.getDownTime() >= activeTimeout) {
                 HookStatus.counted(FAMILY, LIFTED_LATE);
                 Logger.printDebug(() -> "Feed long press: " + LIFTED_LATE);
             }
@@ -225,8 +231,9 @@ public final class PostLongPress {
         try {
             if (root == null) return;
             boolean comments = Settings.LONG_PRESS_OPENS_COMMENTS.get() || ReactionHold.on();
+            boolean directLike = Settings.DIRECT_LIKE_ON_CLICK.get();
             boolean select = Settings.SELECT_POST_TEXT.get();
-            if (!comments && !select) return;
+            if (!comments && !select && !directLike) return;
             HookStatus.counted(FAMILY, TIMED);
             // A call, a task switch or a dialog that took the window mid-press leaves it alone.
             if (!root.isAttachedToWindow() || !root.hasWindowFocus()) {
@@ -236,7 +243,7 @@ public final class PostLongPress {
             // Facebook copies a post's text on its own long press. Whatever a hold copies opens to
             // select once the copy lands, and a hold that copies nothing opens nothing.
             if (select) PostTextSelect.armed();
-            if (!comments) return;
+            if (!comments && !directLike) return;
             if (FeedVideoHold.takes(root, Math.round(downX), Math.round(downY))) {
                 passed(ON_VIDEO, root);
                 return;
@@ -248,23 +255,36 @@ public final class PostLongPress {
             }
             List<View> footer = footerLine(row);
             View comment = footer == null ? null : footer.get(1);
+            boolean holdingLike = directLike && footer != null
+                    && contains(footer.get(0), Math.round(downX), Math.round(downY));
             // The photo and the name line sit above the footer, so a hold on the footer's own
-            // buttons or on anything under it stays Facebook's.
-            if (comment != null && Math.round(downY) >= topOf(comment)) {
+            // buttons or on anything under it stays Facebook's (except Like when Direct like is on).
+            if (!holdingLike && comment != null && Math.round(downY) >= topOf(comment)) {
                 passed(ON_FOOTER, root);
+                return;
+            }
+            if (!holdingLike && !comments) {
                 return;
             }
             // On 586 the profile picture and the menu button take a tap and no long press, so a hold
             // on one lifts into its tap. A photo, even an album's tile, is far wider.
-            View pressed = hit(root, Math.round(downX), Math.round(downY));
-            if (pressed != null && pressed.isClickable() && !pressed.isLongClickable()
-                    && pressed.getWidth() * BUTTON < row.getWidth()) {
-                passed(ON_BUTTON, root);
-                return;
+            if (!holdingLike) {
+                View pressed = hit(root, Math.round(downX), Math.round(downY));
+                if (pressed != null && pressed.isClickable() && !pressed.isLongClickable()
+                        && pressed.getWidth() * BUTTON < row.getWidth()) {
+                    passed(ON_BUTTON, root);
+                    return;
+                }
             }
             // A feed photo and a feed video each have their own Hold to react switch. With the one
             // for what's held off, the hold opens comments, or stays Facebook's with that off too.
-            reacting = ReactionHold.on(FeedVideoHold.videoUnder(root, Math.round(downX), Math.round(downY)));
+            // With Direct like on, a long press on the Like button opens the reaction tray so the
+            // reaction picker/likers list stays reachable.
+            if (holdingLike) {
+                reacting = true;
+            } else {
+                reacting = ReactionHold.on(FeedVideoHold.videoUnder(root, Math.round(downX), Math.round(downY)));
+            }
             if (!reacting && !Settings.LONG_PRESS_OPENS_COMMENTS.get()) {
                 passed(REACT_OFF, root);
                 return;
@@ -668,9 +688,17 @@ public final class PostLongPress {
         return false;
     }
 
+    private static boolean isOnLikeButton(View root, int x, int y) {
+        View row = rowAt(root, x, y);
+        if (row == null) return false;
+        List<View> footer = footerLine(row);
+        return footer != null && contains(footer.get(0), x, y);
+    }
+
     /** For tests: forgets the press being timed and the gesture being cancelled. */
     static void reset() {
         stop();
+        activeTimeout = 0L;
         swallowing = false;
         reacting = false;
         passedOver = null;

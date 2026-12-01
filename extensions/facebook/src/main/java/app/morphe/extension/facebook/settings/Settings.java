@@ -44,6 +44,7 @@ import app.morphe.extension.facebook.notifications.QuietHour;
 import app.morphe.extension.shared.settings.BaseSettings;
 import app.morphe.extension.shared.settings.BooleanSetting;
 import app.morphe.extension.shared.settings.EnumSetting;
+import app.morphe.extension.shared.settings.IntegerSetting;
 import app.morphe.extension.shared.settings.Setting;
 import app.morphe.extension.shared.settings.StringSetting;
 import app.morphe.extension.shared.settings.preference.CrashFile;
@@ -1612,6 +1613,24 @@ public class Settings extends BaseSettings {
      */
     public static final BooleanSetting DOUBLE_TAP_SKIP =
             new BooleanSetting("hushfacebook_double_tap_skip", FALSE);
+
+    /**
+     * A tap on the Like button (icon or count text) under a post on Home likes or unlikes it
+     * directly, the way Facebook's own button does, instead of opening the list of people who
+     * reacted. A long press of {@link #LIKE_LONG_PRESS_TIMEOUT} milliseconds or more on either the
+     * icon or the count still opens the list of people who reacted, so the list stays reachable.
+     * Starts off. Read on each tap.
+     */
+    public static final BooleanSetting DIRECT_LIKE_ON_CLICK =
+            new BooleanSetting("hushfacebook_direct_like_on_click", FALSE);
+
+    /**
+     * How long, in milliseconds, a hold on the Like icon or count must last before it opens the
+     * list of people who reacted. Only used while {@link #DIRECT_LIKE_ON_CLICK} is on. Starts at
+     * 3000 (three seconds). Read on each press.
+     */
+    public static final IntegerSetting LIKE_LONG_PRESS_TIMEOUT =
+            new IntegerSetting("hushfacebook_like_long_press_timeout", 3000);
 
     /**
      * Keeps the "+5s" or "-10s" Facebook shows over a reel or video on a double-tap skip hidden,

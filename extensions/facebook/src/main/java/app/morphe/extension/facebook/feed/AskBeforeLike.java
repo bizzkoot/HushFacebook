@@ -154,6 +154,12 @@ public final class AskBeforeLike {
         try {
             HookStatus.invoked(FamilyNames.ASK_BEFORE_LIKE);
             if (replaying || !Utils.settingsReady()) return false;
+
+            // Direct like on click: when enabled, skip asking and let Facebook like/unlike directly
+            if (Settings.DIRECT_LIKE_ON_CLICK.get() && isPostLikeKind(kind)) {
+                return false;
+            }
+
             BooleanSetting setting = settingOf(kind);
             if (setting == null || !setting.get()) return false;
             String type = kind == PROFILE_ACTION ? profileAsk(descriptor, call) : null;
@@ -256,6 +262,11 @@ public final class AskBeforeLike {
     /** Whether [kind] is a story reaction handler's. */
     static boolean story(int kind) {
         return kind == STORY_REACTION || kind == STORY_SINGLE_REACTION;
+    }
+
+    /** Returns true for the post-like handler kinds (POST_FOOTER, POST_PLUGIN, POST_TOUCH, POST_CLICK). */
+    static boolean isPostLikeKind(int kind) {
+        return kind == POST_FOOTER || kind == POST_PLUGIN || kind == POST_TOUCH || kind == POST_CLICK;
     }
 
     private static String questionOf(Context context, int kind, @Nullable String type) {

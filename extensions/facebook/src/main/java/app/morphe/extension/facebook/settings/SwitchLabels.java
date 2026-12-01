@@ -315,6 +315,7 @@ final class SwitchLabels {
         if (setting == Settings.ORIGINAL_CHAT_MEDIA) return L10n.t("Send photos and videos at original quality");
         if (setting == Settings.TURN_OFF_DOUBLE_TAP_LIKE) return L10n.t("Turn off double tap to like");
         if (setting == Settings.ASK_BEFORE_LIKING_POSTS) return L10n.t("Ask before liking a post");
+        if (setting == Settings.DIRECT_LIKE_ON_CLICK) return L10n.t("Direct like on click");
         if (setting == Settings.ASK_BEFORE_LIKING_REELS) return L10n.t("Ask before liking a reel");
         if (setting == Settings.ASK_BEFORE_LIKING_COMMENTS) return L10n.t("Ask before liking a comment");
         if (setting == Settings.ASK_BEFORE_FOLLOWING_POSTS) return L10n.t("Ask before following from a post");
