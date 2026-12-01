@@ -68,7 +68,7 @@
 ## 3. Custom Fork Features & Brief History
 
 ### Direct Like on Click & Configurable Long-Press Timeout
-Implemented across commits `fc688b0d4`, `21c04db04`, `65cea675d`, `181672d7c`, `364a1faf9`, `b4b2b7c42`, `31fdde4da`, and `c96851d56` (targeting Facebook `588.0.0.42.55`), with the reaction-count redirect extended afterwards (see below).
+Implemented across commits `fc688b0d4`, `21c04db04`, `65cea675d`, `181672d7c`, `364a1faf9`, `b4b2b7c42`, `31fdde4da` and `c96851d56` (targeting Facebook `588.0.0.42.55`). The reaction-count redirect was then reworked over releases `0.26.0.1` to `0.26.0.4` from device reports; `0.26.0.4` (`c293abd1e`) is the build verified on a phone, whose diagnostic report counted `reaction count tap liked the post` twice and `reaction count hold opened the reactors list` twice.
 
 - **Settings (`Settings.java`)**:
   - `DIRECT_LIKE_ON_CLICK` (`BooleanSetting`, key `hushfacebook_direct_like_on_click`, default `false`): When enabled, tapping the Like button or reaction count likes/unlikes directly without opening confirmation or the reactors sheet.
@@ -86,7 +86,7 @@ Implemented across commits `fc688b0d4`, `21c04db04`, `65cea675d`, `181672d7c`, `
 - **Like Long-Press Handling (`PostLongPress.java`)**:
   - Supports standalone `DIRECT_LIKE_ON_CLICK` activation in `touch()` and `fire()`.
   - Isolates `LIKE_LONG_PRESS_TIMEOUT` via `activeTimeout` only when `isOnLikeButton(...)` (`footer.get(0)`) is true, leaving `ViewConfiguration.getLongPressTimeout()` untouched for all other `PostLongPress` gestures.
-  - Bypasses `ON_FOOTER` and `ON_BUTTON` early returns when holding the Like button so `ReactionHold.start(...)` opens the reaction tray.
+  - Bypasses `ON_FOOTER` and `ON_BUTTON` early returns when holding the Like button so `ReactionHold.start(...)` opens the reaction tray. A hold on the reaction count never reaches `ReactionHold`: it returns earlier and opens the reactors list (see Count-Text Tap Redirect above).
 - **Settings UI, Registries & Tests**:
   - `FeedPages.java`: Toggle for `DIRECT_LIKE_ON_CLICK` and `LikeTimeoutRow` (`200`–`10000` ms) under `PatchFamily.ASK_BEFORE_LIKE`.
   - `ValueRows.java` & `HushfacebookPreferenceFragment.java`: `LikeTimeoutRow`, `likeTimeoutRow(...)`, `likeTimeoutSummary(...)`.
